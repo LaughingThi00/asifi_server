@@ -31,6 +31,8 @@
     "test:e2e": "vitest run test/e2e",
     "openapi:generate": "tsx scripts/generate-openapi.ts",
     "config:seed": "tsx scripts/config-seed.ts",
+    "seed:config": "tsx scripts/config-seed.ts",
+    "admin:create": "tsx scripts/admin-create.ts",
     "config:validate": "tsx scripts/config-validate.ts",
     "config:rotate-key": "tsx scripts/config-rotate-key.ts",
     "security:deps": "yarn security:deps:production && yarn security:deps:all",

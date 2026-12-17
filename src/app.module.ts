@@ -25,6 +25,7 @@ import { LegalModule } from './modules/legal/legal.module.js';
 import { ActionPricingModule } from './modules/action-pricing/action-pricing.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
 import { ContactModule } from './modules/contact/contact.module.js';
+import { ResourcesModule } from './modules/resources/resources.module.js';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, cache: true, validate: validateEnvironment }),
@@ -35,7 +36,9 @@ import { ContactModule } from './modules/contact/contact.module.js';
         connectTimeoutMS: 5000,
         maxPoolSize: 50,
         minPoolSize: 1,
-        autoIndex: process.env.NODE_ENV !== 'production',
+        autoIndex:
+          process.env.NODE_ENV !== 'production' && process.env.OPENAPI_GENERATION !== 'true',
+        autoCreate: process.env.OPENAPI_GENERATION !== 'true',
         lazyConnection:
           process.env.NODE_ENV === 'test' && process.env.OPENAPI_GENERATION === 'true',
         retryAttempts: 0,
@@ -64,6 +67,7 @@ import { ContactModule } from './modules/contact/contact.module.js';
     ReportsModule,
     LegalModule,
     ContactModule,
+    ResourcesModule,
   ],
 })
 export class AppModule {}

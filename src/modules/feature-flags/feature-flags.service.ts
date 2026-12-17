@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigManagerService } from '../config-manager/config-manager.service.js';
 export type FeatureKey =
+  | 'signup'
+  | 'googleOAuth'
   | 'organizations'
   | 'payments'
   | 'pay2s'
@@ -24,6 +26,8 @@ export class FeatureFlagsService {
     }
     const value = parsed as Partial<Record<FeatureKey, unknown>>;
     return {
+      signup: value.signup === true,
+      googleOAuth: value.googleOAuth === true,
       organizations: value.organizations === true,
       payments: value.payments === true,
       pay2s: value.pay2s === true,

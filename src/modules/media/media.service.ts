@@ -30,6 +30,13 @@ export class MediaService implements OnModuleInit {
     if (firstResult.done) throw new BadRequestException('Empty upload');
     const first = Buffer.from(firstResult.value as Uint8Array);
     this.validateMagic(first, file.mimetype);
+    if (
+      purpose === 'resource' &&
+      !['image/png', 'image/jpeg', 'image/webp', 'video/mp4'].includes(file.mimetype)
+    )
+      throw new BadRequestException('Resource previews support JPEG, PNG, WebP, and MP4 only');
+    const maxBytes = file.mimetype.startsWith('image/') ? 25 * 1024 * 1024 : 500 * 1024 * 1024;
+    if (first.length > maxBytes) throw new BadRequestException('Upload exceeds the allowed size');
     const objectKey = `${purpose}/${new Date().toISOString().slice(0, 10)}/${randomUUID()}`;
     const asset = await this.assets.create({
       ownerUserId: user._id,
@@ -51,6 +58,7 @@ export class MediaService implements OnModuleInit {
           const chunk = Buffer.from(next.value as Uint8Array);
           hash.update(chunk);
           bytes += chunk.length;
+          if (bytes > maxBytes) throw new BadRequestException('Upload exceeds the allowed size');
           yield chunk;
         }
       })(),
@@ -66,6 +74,7 @@ export class MediaService implements OnModuleInit {
           metadata: { contentType: file.mimetype, cacheControl: 'private, max-age=0' },
         }),
       );
+      if (file.file.truncated) throw new BadRequestException('Upload exceeds the allowed size');
       const [metadata] = await remote.getMetadata();
       await this.assets.updateOne(
         { _id: asset._id },
@@ -78,13 +87,17 @@ export class MediaService implements OnModuleInit {
           },
         },
       );
+      const kind: 'image' | 'video' = file.mimetype.startsWith('image/') ? 'image' : 'video';
       return {
         mediaId: asset.publicId,
-        kind: file.mimetype.startsWith('image/') ? 'image' : 'video',
+        kind,
         status: 'ready',
       };
     } catch (error) {
       await this.assets.updateOne({ _id: asset._id }, { $set: { status: 'failed' } });
+      await this.bucket()
+        .then((bucket) => bucket.file(objectKey).delete({ ignoreNotFound: true }))
+        .catch(() => undefined);
       throw error;
     }
   }
@@ -107,6 +120,23 @@ export class MediaService implements OnModuleInit {
       .select('+objectKey')
       .lean();
     if (!asset) throw new NotFoundException();
+    return this.streamAsset(asset, range, reply, 'private, no-store');
+  }
+  async streamPublished(id: string, range: string | undefined, reply: FastifyReply) {
+    const asset = await this.assets
+      .findOne({ publicId: id, status: 'ready', purpose: 'resource' })
+      .select('+objectKey')
+      .lean();
+    if (!asset) throw new NotFoundException();
+    reply.header('Cross-Origin-Resource-Policy', 'cross-origin');
+    return this.streamAsset(asset, range, reply, 'private, no-store');
+  }
+  private async streamAsset(
+    asset: Pick<MediaAsset, 'objectKey' | 'size' | 'contentType'>,
+    range: string | undefined,
+    reply: FastifyReply,
+    cacheControl: string,
+  ) {
     const size = asset.size;
     let start = 0,
       end = size - 1,
@@ -131,7 +161,7 @@ export class MediaService implements OnModuleInit {
       'Accept-Ranges': 'bytes',
       'Content-Type': asset.contentType,
       'Content-Length': String(end - start + 1),
-      'Cache-Control': 'private, no-store',
+      'Cache-Control': cacheControl,
       'X-Content-Type-Options': 'nosniff',
     });
     const remote = (await this.bucket()).file(asset.objectKey);
@@ -148,6 +178,20 @@ export class MediaService implements OnModuleInit {
       )
       .select('+objectKey');
     if (!asset) throw new NotFoundException();
+    return this.removeAsset(asset);
+  }
+  async removeManaged(id: string) {
+    const asset = await this.assets
+      .findOneAndUpdate(
+        { publicId: id, status: { $in: ['ready', 'deletion_pending'] } },
+        { $set: { status: 'deletion_pending' } },
+        { returnDocument: 'after' },
+      )
+      .select('+objectKey');
+    if (!asset) throw new NotFoundException();
+    return this.removeAsset(asset);
+  }
+  private async removeAsset(asset: HydratedDocument<MediaAsset>) {
     try {
       await this.deleteObject(asset);
       return { deleted: true };

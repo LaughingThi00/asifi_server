@@ -1,5 +1,9 @@
 # Environment
 
+Asianature uses `GCS_PROJECT_ID`, `GCS_BUCKET`, and `GCS_CREDENTIALS_JSON` for previews, and `SUPPORT_EMAIL`, `MAIL_PROVIDER`, `MAIL_FROM`, and `SMTP_URL` for its inbox. Inject runtime settings for `yarn config:seed`. Config Manager encrypts credentials such as `GCS_CREDENTIALS_JSON`, `SMTP_URL` and `TURNSTILE_SECRET_KEY` in MongoDB. The encryption key, signing key, and MongoDB and Redis connection strings are bootstrap values injected from the deployment secret store.
+
+Create the first admin with `yarn admin:create` and inject `ASIANATURE_ADMIN_EMAIL` and `ASIANATURE_ADMIN_PASSWORD` into that command's environment only. Apply the MongoDB unique email index before provisioning. Keep signup and Google OAuth disabled by leaving their runtime flags unset or false.
+
 Use [`.env.example`](../.env.example) as the naming contract for every fork and environment. Copy it to the ignored `.env` for local development. Inject hosted values from the deployment configuration and secret store. Use the same names in each stage and update this document, the example, and the readers together.
 
 Bootstrap settings include `NODE_ENV`, `APP_ENV`, `HOST`, `PORT`, the public URLs and CORS origins, MongoDB and Redis URLs, `CONFIG_MASTER_KEY`, `ACCESS_TOKEN_SECRET`, the cookie policy, `TRUST_PROXY`, and `TURNSTILE_MODE`. `HOST` defaults to `127.0.0.1`. The container image sets it to `0.0.0.0` for private proxy ingress. Production runtime requires an explicit deployment stage, HTTPS public URLs and CORS origins, Secure cookies, and long independent signing and encryption keys. Generate random secrets and store them outside Git and images.

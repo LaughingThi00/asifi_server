@@ -39,6 +39,7 @@ import {
   oauthStateCookieOptions,
 } from '../../config/cookies.js';
 import { AuthSession, CsrfToken, Session } from '../../contracts/web-contract.dto.js';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service.js';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -46,6 +47,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly google: GoogleOAuthService,
+    private readonly features: FeatureFlagsService,
   ) {}
 
   @Get('csrf')
@@ -62,6 +64,7 @@ export class AuthController {
   @Turnstile('signup')
   @UseGuards(CsrfGuard, TurnstileGuard)
   async signup(@Body() dto: SignupDto, @Res({ passthrough: true }) reply: FastifyReply) {
+    await this.features.require('signup');
     const result = await this.auth.signup(dto);
     this.cookies(reply, result);
     return this.auth.sessionView(result.user);
@@ -217,6 +220,7 @@ export class AuthController {
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
   ) {
+    await this.features.require('googleOAuth');
     const result = await this.google.callback(code, state, req.cookies[cookieNames.oauthState]);
     this.cookies(reply, result.session);
     reply.clearCookie(cookieNames.oauthState, { path: '/api/v1/auth/oauth/google' });
@@ -224,6 +228,7 @@ export class AuthController {
   }
 
   private async startGoogle(returnTo: string | undefined, reply: FastifyReply) {
+    await this.features.require('googleOAuth');
     const result = await this.google.begin(returnTo);
     reply.setCookie(cookieNames.oauthState, result.state, oauthStateCookieOptions());
     return reply.redirect(result.url);

@@ -13,5 +13,6 @@ import { MediaService } from './media.service.js';
   ],
   controllers: [MediaController],
   providers: [MediaService],
+  exports: [MediaService],
 })
 export class MediaModule {}
